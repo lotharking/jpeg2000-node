@@ -12,3 +12,6 @@ bin
 .yarn/install-state.gz
 examples/**/.yarn/cache
 examples/**/.yarn/install-state.gz
+
+# WebAssembly build output (core/scripts/build-wasm.sh)
+src/wasm/jp2.js

@@ -5,3 +5,4 @@ build
 coverage
 CHANGELOG.md
 generated
+src/wasm/jp2.js

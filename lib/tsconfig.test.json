@@ -18,5 +18,5 @@
     "useUnknownInCatchVariables": false
   },
   "exclude": ["node_modules", "build", "**/build/**"],
-  "include": ["./jest.config.ts", "tests"]
+  "include": ["./jest.config.ts", "tests", "src"]
 }
