@@ -63,7 +63,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: grype
     steps:
+      # Gitleaks scans the commit range of the pull request, so it needs the full history.
       - uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
       - name: Run Gitleaks
         uses: zricethezav/gitleaks-action@v2
         with:

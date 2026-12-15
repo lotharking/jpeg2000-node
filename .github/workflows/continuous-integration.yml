@@ -12,36 +12,98 @@ concurrency:
   group: continuous-integration-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  EMSDK_VERSION: 4.0.10
+
 jobs:
-  validate:
+  native:
+    name: C core (native, ASan + UBSan)
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout jp2-to-image
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js v20
-        uses: actions/setup-node@v4
+      - name: Install OpenJPEG
+        run: sudo apt-get update && sudo apt-get install -y libopenjp2-7-dev pkg-config
+
+      - name: Build and test
+        run: make -C core asan test
+
+  wasm:
+    name: Build WebAssembly module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mymindstorm/setup-emsdk@v14
         with:
-          node-version: 20
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
 
-      - name: Enable Corepack and Setup Yarn
-        run: |
-          corepack enable
-          corepack prepare yarn@3.6.1 --activate
-          yarn --version
-  
+      - name: Build
+        run: bash core/scripts/build-wasm.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jp2-wasm
+          path: lib/src/wasm/jp2.js
+          if-no-files-found: error
+
+  test:
+    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})
+    needs: wasm
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20]
+        include:
+          - os: ubuntu-latest
+            node: 18
+          - os: ubuntu-latest
+            node: 22
+    defaults:
+      run:
+        shell: bash
+        working-directory: lib
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jp2-wasm
+          path: lib/src/wasm
+
       - name: Install dependencies
-        run: |
-          cd lib
-          yarn install --immutable
+        run: yarn install --immutable
 
-      - name: Check Format
-        run: |
-          cd lib
-          yarn check-format
+      - name: Lint, types and format
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 20
+        run: yarn validate
 
-      - name: Check Types
+      - name: Unit tests
+        run: yarn test
+
+      - name: Smoke test the packed package
         run: |
-          cd lib
-          yarn check-types
+          yarn build
+          yarn pack -o "$RUNNER_TEMP/jp2-to-image.tgz"
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/jp2-to-image.tgz"
+          node -e "
+            const fs = require('fs')
+            const { convertJpeg2000 } = require('jp2-to-image')
+            const input = fs.readFileSync(process.argv[1])
+            convertJpeg2000(input, { format: 'jpg' }).then(r => {
+              if (r.data.subarray(0, 3).toString('hex') !== 'ffd8ff') throw new Error('invalid JPEG output')
+              console.log('OK', r.width + 'x' + r.height, r.data.length, 'bytes')
+            }).catch(e => { console.error(e); process.exit(1) })
+          " "$GITHUB_WORKSPACE/lib/assets/test.jp2"

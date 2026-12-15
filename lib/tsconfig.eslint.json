@@ -1,17 +1,8 @@
 {
   "extends": "./tsconfig.json",
-
   "compilerOptions": {
     "baseUrl": "."
   },
-  "include": [
-    "./.eslintrc.js",
-    "./jest.config.ts",
-    "./jest.config.base.ts",
-    "types",
-    "tests",
-    "samples",
-    "scripts"
-  ],
+  "include": ["src", "tests", "jest.config.ts"],
   "exclude": ["node_modules", "build"]
 }

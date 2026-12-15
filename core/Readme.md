@@ -1,71 +1,37 @@
 ## 📖 Overview
 
-This project provides a simple image converter written in C. It allows converting **JPEG 2000 (JP2)** images to **JPEG (JPG)** format using the OpenJPEG library.
+The C core of `jp2-to-image`. It converts **JPEG 2000** images (JP2 files and J2K codestreams) to **PNG, JPEG, BMP or TGA** entirely in memory:
+
+- `src/jp2_convert.c` / `.h` – the converter library. Decodes with **OpenJPEG** (custom memory stream, no temporary files), converts any color layout to 8-bit gray / RGB with optional alpha (subsampling, sYCC, 1–31 bit precision; CMYK is converted but not covered by tests yet) and encodes with **stb_image_write** into a heap buffer.
+- `src/cli.c` – a native command line front-end for development and testing.
+- `third_party/stb_image_write.h` – stb_image_write v1.16 with one patch (signed shift in the JPEG bit writer, marked `jpeg2000-node patch`).
+- `scripts/build-wasm.sh` – builds OpenJPEG 2.5.3 (downloaded and checksum-verified) and the converter as a WebAssembly module for the Node package.
 
 ---
 
-## ⚙️ How It Works
-
-- The core of the program is in `convert.c`, which performs the decoding of `.jp2` files and outputs them as `.jpg`.
-- It uses the **OpenJPEG library** (`libopenjp2`) for handling JP2 decoding.
-- A test file `test.jp2` is used to verify that the conversion works as expected.
-
----
-
-## ✅ Requirements
-
-To build and run this tool, you need:
-
-- A **C compiler** (e.g., `gcc`)
-- The **OpenJPEG** library (specifically `libopenjp2`)
-- The **math** library (`libm`)
-- A sample JP2 file for testing: `test.jp2` (must be in the same directory as the binary)
-
-> Note: In the future, CMake will be used for managing builds. For now, builds are done manually.
-
----
-
-## 🛠️ Compile
-
-Run this command to compile the tool in **development mode** (adds debug symbols):
+## 🌐 WebAssembly build (used by the npm package)
 
 ```bash
-gcc -DDEBUG convert.c -o convert -static -lopenjp2 -lm
+scripts/build-wasm.sh   # or: make wasm, or: (cd ../lib && yarn build:wasm)
 ```
 
-> 🧠 **Tip:** If you have multiple OpenJPEG versions installed (e.g. `/usr/include/openjpeg-2.1/` and `/usr/include/openjpeg-2.4/`),  
-> you may need to explicitly specify the include path using `-I`, like this:
->
-> ```bash
-> gcc -DDEBUG -I/usr/include/openjpeg-2.4 convert.c -o convert -static -lopenjp2 -lm
-> ```
+Needs Emscripten in the `PATH`; otherwise it runs inside the `emscripten/emsdk` Docker image. The output is `lib/src/wasm/jp2.js`, a single file with the WebAssembly embedded.
 
 ---
 
-### Production Build for Node.js Integration
+## 🛠️ Native build
 
-To compile and place the binary in the `node` library directory:
-
-```bash
-gcc convert.c -o ../lib/src/bin/convert -static -lopenjp2 -lm
-```
-
-> ⚠️ Use `-DDEBUG` **only** for development purposes.
-
----
-
-## 🧪 Run Tests
-
-To test the conversion:
+Requires a C compiler and OpenJPEG (`apt install libopenjp2-7-dev pkg-config` or `brew install openjpeg pkg-config`).
 
 ```bash
-cat test.jp2 | ./convert jpg > output.jpg
+make             # builds ./jp2convert
+make test        # converts test.jp2 to every format and checks error handling
+make asan test   # same with AddressSanitizer and UndefinedBehaviorSanitizer
 ```
 
-or simply:
+Use `OPENJPEG_CFLAGS` / `OPENJPEG_LIBS` to point to a custom OpenJPEG build.
 
 ```bash
-./convert --test
+./jp2convert jpg 85 < test.jp2 > output.jpg   # format (png, jpg, jpeg, bmp, tga) and optional JPEG quality
+./jp2convert png --allow-partial < damaged.jp2 > output.png   # decode truncated files
 ```
-
-> Make sure `test.jp2` is present in the **core** directory where you're running the test.

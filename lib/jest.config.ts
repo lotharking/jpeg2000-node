@@ -1,21 +1,12 @@
 import type { Config } from '@jest/types'
 
 const config: Config.InitialOptions = {
-  preset: 'ts-jest',
   testEnvironment: 'node',
-  coveragePathIgnorePatterns: ['/build/', '/node_modules/', '/__tests__/', 'tests'],
+  coveragePathIgnorePatterns: ['/build/', '/node_modules/', 'tests'],
   coverageDirectory: '<rootDir>/coverage/',
-  testMatch: ['**/?(*.)+(spec|test).[tj]s?(x)'],
+  testMatch: ['<rootDir>/tests/**/*.test.ts'],
   transform: {
-    '^.+\\.tsx?$': [
-      'ts-jest',
-      {
-        'ts-jest': {
-          tsconfig: 'tsconfig.test.json',
-        },
-        isolatedModules: true,
-      },
-    ],
+    '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }],
   },
   roots: ['<rootDir>'],
 }
